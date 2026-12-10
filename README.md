@@ -357,7 +357,8 @@ All verification failures across all checks -- re-publication and declared
 `verify:` steps alike -- are aggregated into one error rather than stopping
 at the first failure, so a single run surfaces everything wrong at once.
 `report.json`'s `verify` stage includes a `details` list with the per-check
-type/target/status/reason.
+type/target/status/reason, and a failed run keeps that list so the two digests
+behind a re-publication mismatch stay readable.
 
 ### `publish:`
 
@@ -451,14 +452,16 @@ policy:
 
 | Check | Behavior |
 |---|---|
-| `vendor-constraints` | Reads resolved versions from Go module queries, JavaScript lockfiles, Cargo.lock, or Maven dependency queries. A newer copy cannot hide an older copy. Inline entries check every vendored module for the ecosystem by default. To use the same floors for bumping and checking, [share a dependency file](docs/how-to/hand-patch-and-enforce-a-dependency-version.md#enforce-the-floors-from-the-same-file). Fails closed. |
+| `vendor-constraints` | Reads resolved versions from Go module queries, JavaScript lockfiles, Cargo.lock, or Maven dependency queries. A newer copy cannot hide an older copy. Inline entries check every vendored module for the ecosystem by default. A module that only `vendor-bump` touches is checked on the bumped source tree. To use the same floors for bumping and checking, [share a dependency file](docs/how-to/hand-patch-and-enforce-a-dependency-version.md#enforce-the-floors-from-the-same-file). Fails closed. |
 | `audit` | `go mod verify` checks module cache checksums against `go.sum` -- deterministic, no network, **fails closed**. `npm audit`, `cargo audit`, and Maven's OWASP dependency-check query live vulnerability databases over the network -- non-deterministic (results can change with no code change), so findings are recorded in `report.json` but are **warn-only, never fail closed**. `cargo-audit` must be separately installed on `PATH`. |
 | `license-compliance` | Flags a vendored dependency whose declared license is in `disallowed`. Supported for npm (`package.json`'s `license` field) and Cargo (`Cargo.toml`'s `license` field) only -- Go has no standard machine-readable per-module license field, so Go modules get a single "unsupported" warning instead of a fabricated check. |
 
 A package with none of the three configured gets a non-blocking "no policy
 configured" skip. All deterministic failures (`vendor-constraints`,
 `go mod verify`, `license-compliance`) are aggregated into one error, same as
-`verify:`.
+`verify:`. Each result in `report.json`'s `policy` stage names the copies the
+check resolved (`package@version`, plus the nested location when a tree holds
+more than one copy), and keeps those results on failure.
 
 ### `post:`
 
@@ -592,7 +595,7 @@ using the same distinctly named binary pattern Fedora already uses for
 |---|---|
 | `--version` | New upstream version to fetch (required) |
 | `--old-version` | Previous upstream version |
-| `--dry-run` | Run through the Policy stage but skip Emit; prints the report to stdout instead |
+| `--dry-run` | Run fetch and transform, skip verify/policy/post/emit; prints the report to stdout instead |
 | `--package-dir` | Package directory (default: `/package`) |
 | `--pipeline-file` | Pipeline YAML file (default: `/pipeline.yaml`) |
 | `--gpg-keys-dir` | GPG keys directory (default: `/gpg-keys`) |
